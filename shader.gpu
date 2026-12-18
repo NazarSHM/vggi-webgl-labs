@@ -1,24 +1,55 @@
-
-
-// Vertex shader
+// Vertex shader: position and normal in view coordinates.
 const vertexShaderSource = `
 attribute vec3 vertex;
+attribute vec3 normal;
 uniform mat4 ModelViewProjectionMatrix;
+uniform mat4 ModelViewMatrix;
+uniform mat4 NormalMatrix;
+
+varying mediump vec3 vPosition;
+varying mediump vec3 vNormal;
 
 void main() {
-    gl_Position = ModelViewProjectionMatrix * vec4(vertex,1.0);
-}`;
+    vPosition = (ModelViewMatrix * vec4(vertex, 1.0)).xyz;
+    vNormal = (NormalMatrix * vec4(normal, 0.0)).xyz;
+    gl_Position = ModelViewProjectionMatrix * vec4(vertex, 1.0);
+}
+`;
 
-
-// Fragment shader
+// Phong shading: illumination is evaluated for every fragment.
 const fragmentShaderSource = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
-   precision highp float;
+precision highp float;
 #else
-   precision mediump float;
+precision mediump float;
 #endif
 
+varying mediump vec3 vPosition;
+varying mediump vec3 vNormal;
+uniform vec3 lightPosition;
 uniform vec4 color;
+uniform bool lighting;
+
 void main() {
-    gl_FragColor = color;
-}`;
+    if (!lighting) {
+        gl_FragColor = color;
+        return;
+    }
+
+    vec3 N = normalize(vNormal);
+    vec3 L = normalize(lightPosition - vPosition);
+    vec3 V = normalize(-vPosition);
+    vec3 R = reflect(-L, N);
+
+    float diffuse = max(dot(N, L), 0.0);
+    float specular = 0.0;
+    if (diffuse > 0.0) {
+        specular = pow(max(dot(R, V), 0.0), 32.0);
+    }
+
+    vec3 ambientColor = 0.24 * color.rgb;
+    vec3 diffuseColor = 0.82 * diffuse * color.rgb;
+    vec3 specularColor = 0.75 * specular * vec3(1.0);
+    gl_FragColor = vec4(ambientColor + diffuseColor + specularColor, color.a);
+}
+`;

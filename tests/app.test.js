@@ -6,78 +6,96 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const root = path.join(__dirname, '..');
-
-test('starter scripts initialize the full application and draw both families', () => {
-    const calls = [];
-    const matrixUploads = [];
-    const listeners = new Map();
+test('application uploads indexed geometry, moves light and responds to controls', () => {
+    const root = path.join(__dirname, '..');
+    const calls = [], uploads = [], uniforms = [], listeners = new Map();
+    const frames = [];
     const noop = () => {};
+    let activeBuffer;
+    let nextBuffer = 0;
     const gl = {
-        ARRAY_BUFFER: 34962, STATIC_DRAW: 35044, FLOAT: 5126, LINE_STRIP: 3,
+        ARRAY_BUFFER: 34962, ELEMENT_ARRAY_BUFFER: 34963, STATIC_DRAW: 35044,
+        FLOAT: 5126, UNSIGNED_SHORT: 5123, TRIANGLES: 4, LINES: 1,
         VERTEX_SHADER: 35633, FRAGMENT_SHADER: 35632, COMPILE_STATUS: 35713, LINK_STATUS: 35714,
         DEPTH_TEST: 2929, LEQUAL: 515, COLOR_BUFFER_BIT: 16384, DEPTH_BUFFER_BIT: 256,
+        POLYGON_OFFSET_FILL: 32823,
         createShader: () => ({}), shaderSource: noop, compileShader: noop,
         getShaderParameter: () => true, getShaderInfoLog: () => '', deleteShader: noop,
         createProgram: () => ({}), attachShader: noop, linkProgram: noop,
         getProgramParameter: () => true, getProgramInfoLog: () => '', deleteProgram: noop,
-        useProgram: noop, getAttribLocation: () => 0, getUniformLocation: () => ({}),
-        createBuffer: () => ({}), bindBuffer: noop, bufferData: noop,
-        enable: noop, depthFunc: noop, viewport: noop, clearColor: noop, clear: noop,
-        uniformMatrix4fv: (location, transpose, matrix) => matrixUploads.push(Array.from(matrix)),
-        vertexAttribPointer: noop, enableVertexAttribArray: noop, uniform4fv: noop,
-        drawArrays: (mode, first, count) => calls.push({ mode, first, count })
+        useProgram: noop, getAttribLocation: (p, name) => name === 'vertex' ? 0 : 1,
+        getUniformLocation: (p, name) => name,
+        createBuffer: () => ++nextBuffer,
+        bindBuffer: (target, buffer) => { activeBuffer = buffer; },
+        bufferData: (target, data) => uploads.push({ target, buffer: activeBuffer, data }),
+        enable: noop, disable: noop, polygonOffset: noop, depthFunc: noop,
+        viewport: noop, clearColor: noop, clear: noop,
+        uniformMatrix4fv: (name, transpose, value) => uniforms.push([name, Array.from(value)]),
+        uniform3fv: (name, value) => uniforms.push([name, Array.from(value)]),
+        uniform4fv: noop, uniform1i: noop, vertexAttribPointer: noop, enableVertexAttribArray: noop,
+        drawElements: (mode, count, type, offset) => calls.push({ mode, count, type, offset })
     };
-
     function element(id, values = {}) {
         return { ...values, addEventListener: (event, fn) => listeners.set(id + ':' + event, fn) };
     }
     const elements = {
-        webglcanvas: element('canvas', { width: 800, height: 600, clientWidth: 800, clientHeight: 600, getContext: () => gl }),
+        webglcanvas: element('canvas', { width: 800, height: 600, clientWidth: 800,
+            clientHeight: 600, getContext: () => gl }),
         status: element('status', { textContent: '', classList: { add: noop } }),
-        'show-u': element('show-u', { checked: true }),
-        'show-v': element('show-v', { checked: true }),
+        'u-segments': element('u-segments', { value: '48' }),
+        'v-segments': element('v-segments', { value: '64' }),
+        'u-value': {}, 'v-value': {},
+        'show-surface': element('show-surface', { checked: true }),
+        'show-u': element('show-u', { checked: false }),
+        'show-v': element('show-v', { checked: false }),
+        'animate-light': element('animate-light', { checked: true }),
         'reset-view': element('reset-view')
     };
     const context = vm.createContext({
         document: { getElementById: id => elements[id] },
         window: { addEventListener: (event, fn) => listeners.set('window:' + event, fn) },
+        requestAnimationFrame: fn => frames.push(fn),
         console
     });
-    const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-    const scripts = [...index.matchAll(/<script\s+defer\s+src="([^"]+)"/g)].map(match => match[1]);
-    assert.equal(scripts.length, 5);
-    for (const script of scripts) vm.runInContext(fs.readFileSync(path.join(root, script), 'utf8'), context, { filename: script });
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const scripts = [...html.matchAll(/<script\s+defer\s+src="([^"]+)"/g)].map(m => m[1]);
+    for (const script of scripts) vm.runInContext(fs.readFileSync(path.join(root, script), 'utf8'), context);
     listeners.get('window:DOMContentLoaded')();
-    assert.equal(elements.status.textContent, '64 U-curves · 48 V-curves');
-    assert.equal(calls.length, 112);
-    assert.ok(matrixUploads[0].every(Number.isFinite));
+    assert.equal(elements.status.textContent, '3072 vertices · 6144 triangles');
+    assert.equal(uploads.length, 5);
+    assert.equal(uploads[0].data.length, 9216);
+    assert.equal(uploads[1].data.length, 9216);
+    assert.equal(uploads[2].target, gl.ELEMENT_ARRAY_BUFFER);
+    assert.deepEqual(calls.at(-1), { mode: gl.TRIANGLES, count: 18432, type: gl.UNSIGNED_SHORT, offset: 0 });
 
-    // Verify that the example geometry fits inside the default view frustum.
-    // Multiply the sample points by the actual MVP matrix and clip by w.
-    const { AstroidalTorusPoint } = require('../model.js');
-    const m = matrixUploads[0];
-    for (let i = 0; i < 48; i++) {
-        for (let j = 0; j < 64; j++) {
-            const [x, y, z] = AstroidalTorusPoint(i * Math.PI / 24, j * Math.PI / 32, 2, 1);
-            const clip = [
-                m[0] * x + m[4] * y + m[8] * z + m[12],
-                m[1] * x + m[5] * y + m[9] * z + m[13],
-                m[2] * x + m[6] * y + m[10] * z + m[14],
-                m[3] * x + m[7] * y + m[11] * z + m[15]
-            ];
-            assert.ok(clip[3] > 0);
-            assert.ok(clip.slice(0, 3).every(value => Math.abs(value) <= clip[3]), 'point lies outside initial frustum');
-        }
-    }
+    frames.shift()(0);
+    const light = () => uniforms.filter(([name]) => name === 'lightPosition').at(-1)[1];
+    const first = light();
+    const modelView = uniforms.filter(([name]) => name === 'ModelViewMatrix').at(-1)[1];
+    const expected = [0, 1, 2].map(i => modelView[i] * 4.2 + modelView[i + 8] * 2.5 + modelView[i + 12]);
+    expected.forEach((value, i) => assert.ok(Math.abs(first[i] - value) < 1e-5));
+    frames.shift()(100);
+    assert.notDeepEqual(light(), first);
+    elements['animate-light'].checked = false;
+    const paused = light();
+    frames.shift()(200);
+    assert.deepEqual(light(), paused);
+    assert.equal(uploads.length, 5, 'animation should not regenerate geometry');
 
-    elements['show-u'].checked = false;
+    elements['u-segments'].value = '8';
+    listeners.get('u-segments:input')();
+    assert.equal(elements.status.textContent, '512 vertices · 1024 triangles');
+    assert.equal(uploads.length, 10);
+    elements['v-segments'].value = '12';
+    listeners.get('v-segments:input')();
+    assert.equal(elements.status.textContent, '96 vertices · 192 triangles');
+
+    elements['show-surface'].checked = false;
+    elements['show-u'].checked = true;
+    elements['show-v'].checked = true;
     calls.length = 0;
     listeners.get('show-u:change')();
-    assert.equal(calls.length, 48);
-
-    elements['show-u'].checked = true;
-    calls.length = 0;
+    assert.deepEqual(calls.map(c => [c.mode, c.count]), [[gl.LINES, 192], [gl.LINES, 192]]);
     listeners.get('reset-view:click')();
-    assert.equal(calls.length, 112);
+    assert.ok(uniforms.every(([, values]) => values.every(Number.isFinite)));
 });

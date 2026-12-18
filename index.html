@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>PA1 — Astroidal Torus</title>
+    <title>PA2 - Astroidal Torus</title>
     <link rel="stylesheet" href="style.css">
     <script defer src="Utils/trackball-rotator.js"></script>
     <script defer src="Utils/m4.js"></script>
@@ -14,23 +14,33 @@
 <body>
     <main class="page">
         <header>
-            <p class="course">VGGI · Practical Assignment 1 · Variant 21</p>
+            <p class="course">VGGI · Practical Assignment 2 · Variant 21</p>
             <h1>Astroidal Torus</h1>
             <p class="student">Nazar Shmahailo · TR-62mp</p>
         </header>
         <section class="viewer" aria-label="Interactive model viewer">
-            <canvas width="800" height="600" id="webglcanvas" aria-label="Wireframe of an astroidal torus"></canvas>
+            <canvas width="800" height="600" id="webglcanvas" aria-label="Astroidal torus with Phong shading"></canvas>
+            <div class="toolbar granularity">
+                <label for="u-segments">U segments <output id="u-value" for="u-segments">48</output>
+                    <input type="range" id="u-segments" min="8" max="128" step="4" value="48">
+                </label>
+                <label for="v-segments">V segments <output id="v-value" for="v-segments">64</output>
+                    <input type="range" id="v-segments" min="8" max="128" step="4" value="64">
+                </label>
+            </div>
             <div class="toolbar">
                 <div class="controls">
-                    <label class="u-label"><input id="show-u" type="checkbox" checked> U-curves</label>
-                    <label class="v-label"><input id="show-v" type="checkbox" checked> V-curves</label>
+                    <label class="surface-label"><input id="show-surface" type="checkbox" checked> Surface</label>
+                    <label class="u-label"><input id="show-u" type="checkbox"> U-curves</label>
+                    <label class="v-label"><input id="show-v" type="checkbox"> V-curves</label>
+                    <label class="surface-label"><input id="animate-light" type="checkbox" checked> Moving light</label>
                 </div>
                 <button id="reset-view" type="button">Reset view</button>
             </div>
         </section>
         <footer>
-            <span>Drag to rotate the surface.</span>
-            <span id="status" role="status">Initializing WebGL…</span>
+            <span>Phong shading · Angle-weighted normals</span>
+            <span id="status" role="status">Initializing WebGL.</span>
         </footer>
     </main>
 </body>

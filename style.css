@@ -17,6 +17,11 @@ canvas:active { cursor: grabbing; }
 .controls { display: flex; flex-wrap: wrap; gap: 18px; }
 label { font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 label input { accent-color: currentColor; width: 16px; height: 16px; margin: 0; }
+.surface-label { color: #e2e8f0; }
+.granularity { justify-content: flex-start; gap: 20px; }
+.granularity label { color: #d8e6f4; flex: 1 1 240px; flex-wrap: wrap; }
+.granularity output { min-width: 2.5ch; color: #a4d7f0; font-variant-numeric: tabular-nums; }
+.granularity input[type="range"] { flex: 1 1 100px; height: auto; width: auto; accent-color: #54bde8; }
 .u-label { color: #33c9ed; }
 .v-label { color: #ffc245; }
 button { background: transparent; color: #e2e8f0; border: 1px solid #465872; border-radius: 6px; font: inherit; font-size: 13px; padding: 8px 12px; cursor: pointer; }

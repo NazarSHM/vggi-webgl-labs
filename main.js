@@ -5,43 +5,76 @@ let surface;
 let shProgram;
 let spaceball;
 let canvas;
+let lightAngle = 0;
+let previousTime;
 
-const U_SEGMENTS = 48;
-const V_SEGMENTS = 64;
 const RADIUS = 2;
 const ASTROID_RADIUS = 1;
 const THETA = 0;
 const VIEW_DISTANCE = 8.5;
 
-// Shader wrapper and model-view-projection sequence from ademch/WebGL.
 function ShaderProgram(name, program) {
     this.name = name;
     this.prog = program;
-    this.iAttribVertex = -1;
-    this.iColor = null;
-    this.iModelViewProjectionMatrix = null;
-
-    this.Use = function() {
-        gl.useProgram(this.prog);
-    };
+    this.iAttribVertex = gl.getAttribLocation(program, 'vertex');
+    this.iAttribNormal = gl.getAttribLocation(program, 'normal');
+    this.iColor = gl.getUniformLocation(program, 'color');
+    this.iLighting = gl.getUniformLocation(program, 'lighting');
+    this.iModelViewProjectionMatrix = gl.getUniformLocation(program, 'ModelViewProjectionMatrix');
+    this.iModelViewMatrix = gl.getUniformLocation(program, 'ModelViewMatrix');
+    this.iNormalMatrix = gl.getUniformLocation(program, 'NormalMatrix');
+    this.iLightPosition = gl.getUniformLocation(program, 'lightPosition');
+    this.Use = function() { gl.useProgram(this.prog); };
 }
 
 function draw() {
     if (!gl || !spaceball || !surface) return;
 
     gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0.035, 0.059, 0.101, 1.0);
+    gl.clearColor(0.035, 0.059, 0.101, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     shProgram.Use();
 
-    const projection = m4.perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 100);
+    const aspect = canvas.width / canvas.height;
+    const fov = 2 * Math.atan(Math.tan(Math.PI / 8) / Math.min(1, aspect));
+    const projection = m4.perspective(fov, aspect, 0.1, 100);
     const modelView = spaceball.getViewMatrix();
     const modelViewProjection = m4.multiply(projection, modelView);
+    const normalMatrix = m4.transpose(m4.inverse(modelView));
     gl.uniformMatrix4fv(shProgram.iModelViewProjectionMatrix, false, modelViewProjection);
+    gl.uniformMatrix4fv(shProgram.iModelViewMatrix, false, modelView);
+    gl.uniformMatrix4fv(shProgram.iNormalMatrix, false, normalMatrix);
+
+    // Circular point-light trajectory in object space; transform on the CPU.
+    const light = [4.2 * Math.cos(lightAngle), 4.2 * Math.sin(lightAngle), 2.5];
+    gl.uniform3fv(shProgram.iLightPosition, m4.transformPoint(modelView, light));
 
     surface.Draw(shProgram,
+        document.getElementById('show-surface').checked,
         document.getElementById('show-u').checked,
         document.getElementById('show-v').checked);
+}
+
+function animate(time) {
+    if (previousTime !== undefined && document.getElementById('animate-light').checked) {
+        const delta = Math.min((time - previousTime) / 1000, 0.1);
+        lightAngle = (lightAngle + 0.85 * delta) % (2 * Math.PI);
+    }
+    previousTime = time;
+    draw();
+    requestAnimationFrame(animate);
+}
+
+function updateSurface() {
+    const u = Number(document.getElementById('u-segments').value);
+    const v = Number(document.getElementById('v-segments').value);
+    document.getElementById('u-value').textContent = u;
+    document.getElementById('v-value').textContent = v;
+    const data = CreateSurfaceData(u, v, RADIUS, ASTROID_RADIUS, THETA);
+    surface.BufferData(data);
+    document.getElementById('status').textContent =
+        `${data.vertices.length / 3} vertices · ${data.indices.length / 3} triangles`;
+    draw();
 }
 
 function resetView() {
@@ -50,13 +83,8 @@ function resetView() {
 }
 
 function resizeCanvas() {
-    // TrackballRotator uses CSS pixel positions, so keep its coordinate space consistent.
-    const width = Math.max(1, Math.round(canvas.clientWidth));
-    const height = Math.max(1, Math.round(canvas.clientHeight));
-    if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-    }
+    canvas.width = Math.max(1, Math.round(canvas.clientWidth));
+    canvas.height = Math.max(1, Math.round(canvas.clientHeight));
     draw();
 }
 
@@ -89,35 +117,29 @@ function createProgram(vSource, fSource) {
     return program;
 }
 
-function initGL() {
-    const program = createProgram(vertexShaderSource, fragmentShaderSource);
-    shProgram = new ShaderProgram('Basic', program);
-    shProgram.Use();
-    shProgram.iAttribVertex = gl.getAttribLocation(program, 'vertex');
-    shProgram.iColor = gl.getUniformLocation(program, 'color');
-    shProgram.iModelViewProjectionMatrix = gl.getUniformLocation(program, 'ModelViewProjectionMatrix');
-
-    surface = new Model('Astroidal Torus', gl);
-    const data = CreateSurfaceData(U_SEGMENTS, V_SEGMENTS, RADIUS, ASTROID_RADIUS, THETA);
-    surface.BufferData(data);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
-}
-
 function init() {
     canvas = document.getElementById('webglcanvas');
     const status = document.getElementById('status');
     try {
         gl = canvas.getContext('webgl', { antialias: true });
         if (!gl) throw new Error('Your browser does not support WebGL.');
-        initGL();
+        shProgram = new ShaderProgram('Phong', createProgram(vertexShaderSource, fragmentShaderSource));
+        surface = new Model('Astroidal Torus', gl);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
         spaceball = new TrackballRotator(canvas, draw, VIEW_DISTANCE, [0, -0.75, 1], [0, 1, 0]);
-        document.getElementById('show-u').addEventListener('change', draw);
-        document.getElementById('show-v').addEventListener('change', draw);
+
+        for (const id of ['u-segments', 'v-segments']) {
+            document.getElementById(id).addEventListener('input', updateSurface);
+        }
+        for (const id of ['show-surface', 'show-u', 'show-v', 'animate-light']) {
+            document.getElementById(id).addEventListener('change', draw);
+        }
         document.getElementById('reset-view').addEventListener('click', resetView);
         window.addEventListener('resize', resizeCanvas);
+        updateSurface();
         resizeCanvas();
-        status.textContent = `${V_SEGMENTS} U-curves · ${U_SEGMENTS} V-curves`;
+        requestAnimationFrame(animate);
     } catch (error) {
         status.textContent = 'WebGL error: ' + error.message;
         status.classList.add('error');
