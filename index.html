@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PA1 — Astroidal Torus</title>
+    <link rel="stylesheet" href="style.css">
+    <script defer src="Utils/trackball-rotator.js"></script>
+    <script defer src="Utils/m4.js"></script>
+    <script defer src="shader.gpu"></script>
+    <script defer src="model.js"></script>
+    <script defer src="main.js"></script>
+</head>
+<body>
+    <main class="page">
+        <header>
+            <p class="course">VGGI · Practical Assignment 1 · Variant 21</p>
+            <h1>Astroidal Torus</h1>
+            <p class="student">Nazar Shmahailo · TR-62mp</p>
+        </header>
+        <section class="viewer" aria-label="Interactive model viewer">
+            <canvas width="800" height="600" id="webglcanvas" aria-label="Wireframe of an astroidal torus"></canvas>
+            <div class="toolbar">
+                <div class="controls">
+                    <label class="u-label"><input id="show-u" type="checkbox" checked> U-curves</label>
+                    <label class="v-label"><input id="show-v" type="checkbox" checked> V-curves</label>
+                </div>
+                <button id="reset-view" type="button">Reset view</button>
+            </div>
+        </section>
+        <footer>
+            <span>Drag to rotate the surface.</span>
+            <span id="status" role="status">Initializing WebGL…</span>
+        </footer>
+    </main>
+</body>
+</html>

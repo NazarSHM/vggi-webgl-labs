@@ -1,21 +1,66 @@
-# VGGI — WebGL Labs
+# PA1 — Astroidal Torus
 
-Visualization of Graphical and Geometric Information, KPI, 2026/2027.
+**Шмагайло Назар Романович, ТР-62мп, варіант 21.**
 
-JavaScript · WebGL · GLSL
+Практична робота №1 дисципліни «Візуалізація графічної та геометричної інформації». Побудова каркасної моделі аналітичної поверхні засобами JavaScript, WebGL і GLSL.
 
-## Assignments
+## Запуск
 
-| Branch | Assignment | Status |
-| --- | --- | --- |
-| [PA1](../../tree/PA1) | Surface Rendering — Astroidal Torus (Variant 21) | Implemented |
-| `PA2` | Lighting | Planned |
-| `ControlTask` | Texturing | Planned |
-| `CGW` | Operations on texture coordinates | Planned |
+У VS Code відкрийте `index.html` через Live Server або з термінала в каталозі проєкту запустіть:
 
-Each assignment has its own branch and builds on the previous assignment. See the README on the corresponding branch for instructions and tests.
+```bash
+python -m http.server 8000
+```
 
-## Course resources
+Відкрийте http://localhost:8000. Перетягування мишею обертає модель; прапорці дозволяють приховувати кожну сім'ю ліній незалежно. Кнопка Reset view повертає початковий ракурс.
 
-- [Course website](https://vggi-kpi.blogspot.com/)
-- [Instructor's WebGL starter project](https://github.com/ademch/WebGL)
+## Математична модель
+
+Астроїдальний тор будується обертанням астроїди навколо зовнішньої осі z. За довідником S.N. Krivoshapko, V.N. Ivanov, *Encyclopedia of Analytical Surfaces* (Springer, 2015), стор. 121, використано параметризацію локального профілю `x₀(u) = a·cos³(u)`, `z₀(u) = a·sin³(u)`:
+
+```
+X(u,v) = (R + x₀(u)·cos(θ) − z₀(u)·sin(θ))·cos(v)
+Y(u,v) = (R + x₀(u)·cos(θ) − z₀(u)·sin(θ))·sin(v)
+Z(u,v) = x₀(u)·sin(θ) + z₀(u)·cos(θ)
+```
+
+`u ∈ [−π, π]`, `v ∈ [0, 2π]`, `R = 2`, `a = 1`, `θ = 0`. Використано параметри прикладу Fig. 1 у розділі Astroidal Torus довідника викладача (сторінка 121 друкованого видання, сторінка 150 PDF). Загальна функція також підтримує інші значення θ.
+
+## Реалізація
+
+- `model.js`: функція `AstroidalTorusPoint`, генерація двох сімей ламаних, об'єкт `Model`.
+- `main.js`: контекст WebGL, програма GLSL, матриці проєкції й виду, візуалізація.
+- `shader.gpu`: прості шейдери кольору з базового проєкту викладача.
+- `Utils/`: матрична бібліотека та обертання TrackballRotator з початкового проєкту.
+- `tests/`: тестування математичної моделі, структури буферів і викликів рендерингу, інтеграційний контроль завантаження скриптів та початкової матриці проєкції.
+
+Фіксуючи v, отримуємо U-лінію у формі астроїдального перерізу. Фіксуючи u, отримуємо V-лінію, що обходить тор навколо осі z. Кожна ламана має окремий виклик `gl.drawArrays(gl.LINE_STRIP, first, count)`, тому вершини сусідніх ламаних не з'єднуються зайвими відрізками. Для кожної сім'ї виділяється окремий VBO та використовується `Float32Array`.
+
+За Nᵤ = 48, Nᵥ = 64 зберігається `64·49 + 48·65 = 6256` вершин у двох масивах. Час побудови та обсяг геометричних даних — O(Nᵤ·Nᵥ). Рендеринг потребує Nᵤ + Nᵥ = 112 викликів малювання, 6144 відрізків. Буфери завантажуються один раз за допомогою `STATIC_DRAW` і повторно використовуються під час обертання.
+
+## Перевірка
+
+Потрібен Node.js 18+:
+
+```bash
+node --test tests/*.test.js
+```
+
+Після запуску в браузері потрібно перевірити візуальне відображення WebGL та зробити скриншот результату для Google-форми викладача. Автоматичні тести перевіряють математику, структури даних та послідовність викликів WebGL; інтеграційний тест використовує імітацію WebGL-контексту, тому не замінює візуальну перевірку на реальному GPU.
+
+## GitHub
+
+Робота знаходиться у гілці `PA1`. Для завантаження цієї версії:
+
+```bash
+git clone --branch PA1 https://github.com/NazarSHM/vggi-webgl-labs.git
+cd vggi-webgl-labs
+```
+
+## Матеріали
+
+- [Завдання PA1](https://vggi-kpi.blogspot.com/2026/09/practical-assignment-1-surface.html)
+- [Вихідний проєкт викладача, MIT](https://github.com/ademch/WebGL)
+- [Лекція №3 — аналіз коду PA1](https://www.youtube.com/watch?v=U4D0KNMkfpE)
+- [Довідник викладача](https://drive.google.com/file/d/1QPgXOMeCHDuoAJourYk3uiPidRw81Xfq/view): Krivoshapko & Ivanov, 2015, p. 121, Astroidal Torus.
+- [Encyclopedia of Mathematics — Astroid](https://encyclopediaofmath.org/wiki/Astroid)
