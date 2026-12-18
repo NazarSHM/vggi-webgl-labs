@@ -28,8 +28,7 @@ function dot(a, b) {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-// Facet Angle Weighted Average: each corner contributes its facet's
-// unit normal multiplied by the interior angle at that corner.
+// Facet Angle Weighted Average: unit face normal × corner angle.
 function CalculateVertexNormals(vertices, indices) {
     const sums = new Float64Array(vertices.length);
     const point = index => vertices.subarray(3 * index, 3 * index + 3);
@@ -82,8 +81,7 @@ function CreateSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1, theta =
             vertices.set(AstroidalTorusPoint(-Math.PI + i * TWO_PI / uSegments,
                 j * TWO_PI / vSegments, R, a, theta), 3 * k);
 
-            // Both parameters are periodic; wrap indices without duplicating
-            // seam vertices, so all adjacent facets contribute to the normals.
+            // Wrap periodic indices to share seam normals.
             const b = index(i, j + 1);
             const c = index(i + 1, j);
             const d = index(i + 1, j + 1);
