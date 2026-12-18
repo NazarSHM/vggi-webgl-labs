@@ -50,7 +50,7 @@ function resetView() {
 }
 
 function resizeCanvas() {
-    // TrackballRotator uses CSS pixel positions, so keep its coordinate space consistent.
+    // Keep TrackballRotator coordinates in CSS pixels.
     const width = Math.max(1, Math.round(canvas.clientWidth));
     const height = Math.max(1, Math.round(canvas.clientHeight));
     if (canvas.width !== width || canvas.height !== height) {

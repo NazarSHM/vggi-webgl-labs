@@ -2,8 +2,7 @@
 
 const TWO_PI = 2 * Math.PI;
 
-// Krivoshapko & Ivanov (2015), p. 121: u is the astroid parameter,
-// v is the angle of revolution, theta rotates the local astroid axes.
+// Krivoshapko & Ivanov (2015), p. 121: u — astroid, v — revolution, theta — profile rotation.
 function AstroidalTorusPoint(u, v, R, a, theta = 0) {
     const x = a * Math.cos(u) ** 3;
     const z = a * Math.sin(u) ** 3;
@@ -15,8 +14,7 @@ function AstroidalTorusPoint(u, v, R, a, theta = 0) {
     ];
 }
 
-// Store each family as a flat array: x, y, z of consecutive polyline vertices.
-// The final vertex closes each curve. There is no duplicate polyline at 2π.
+// Each curve stores consecutive (x, y, z) vertices, including its closing point.
 function CreateSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1, theta = 0) {
     if (!Number.isInteger(uSegments) || !Number.isInteger(vSegments) ||
         uSegments < 4 || vSegments < 4 || !Number.isFinite(R) ||
@@ -36,11 +34,11 @@ function CreateSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1, theta =
         return { vertices, lineCount, pointsPerLine };
     }
 
-    // U family: each v is fixed; u traverses the astroidal cross-section.
+    // U-curves: fixed v.
     const uLines = createFamily(vSegments, uSegments + 1, (j, i) =>
         AstroidalTorusPoint(-Math.PI + i * TWO_PI / uSegments, j * TWO_PI / vSegments, R, a, theta));
 
-    // V family: each u is fixed; v traverses a circle around the z-axis.
+    // V-curves: fixed u.
     const vLines = createFamily(uSegments, vSegments + 1, (i, j) =>
         AstroidalTorusPoint(-Math.PI + i * TWO_PI / uSegments, j * TWO_PI / vSegments, R, a, theta));
 
@@ -73,7 +71,6 @@ function Model(name, context) {
         gl.enableVertexAttribArray(shader.iAttribVertex);
         gl.uniform4fv(shader.iColor, color);
 
-        // Draw each polyline separately so unrelated endpoints are not joined.
         for (let line = 0; line < family.lineCount; line++) {
             const first = line * family.pointsPerLine;
             gl.drawArrays(gl.LINE_STRIP, first, family.pointsPerLine);
@@ -86,7 +83,6 @@ function Model(name, context) {
     };
 }
 
-// Export the same mathematical implementation for Node.js unit tests.
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = { AstroidalTorusPoint, CreateSurfaceData, Model };
 }
