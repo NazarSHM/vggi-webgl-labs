@@ -8,6 +8,8 @@ let canvas;
 let textureObjects;
 let lightAngle = 0;
 let previousTime;
+let pivot = { ...INITIAL_PIVOT };
+let textureScale = 1;
 
 const RADIUS = 2;
 const ASTROID_RADIUS = 1;
@@ -33,6 +35,9 @@ function ShaderProgram(name, program) {
     this.iUseDiffuse = gl.getUniformLocation(program, 'useDiffuseMap');
     this.iUseSpecular = gl.getUniformLocation(program, 'useSpecularMap');
     this.iUseNormal = gl.getUniformLocation(program, 'useNormalMap');
+    this.iTexturePivot = gl.getUniformLocation(program, 'texturePivot');
+    this.iTextureScale = gl.getUniformLocation(program, 'textureScale');
+    this.iShowPivot = gl.getUniformLocation(program, 'showPivot');
     this.Use = function() { gl.useProgram(this.prog); };
 }
 
@@ -68,6 +73,9 @@ function draw() {
     gl.uniform1i(shProgram.iUseDiffuse, Number(document.getElementById('map-diffuse').checked));
     gl.uniform1i(shProgram.iUseSpecular, Number(document.getElementById('map-specular').checked));
     gl.uniform1i(shProgram.iUseNormal, Number(document.getElementById('map-normal').checked));
+    gl.uniform2fv(shProgram.iTexturePivot, [pivot.v, pivot.u]);
+    gl.uniform1f(shProgram.iTextureScale, textureScale);
+    gl.uniform1i(shProgram.iShowPivot, Number(document.getElementById('show-pivot').checked));
 
     surface.Draw(shProgram,
         document.getElementById('show-surface').checked,
@@ -100,6 +108,29 @@ function updateSurface() {
 function resetView() {
     spaceball.setView(VIEW_DISTANCE, [0, -0.75, 1], [0, 1, 0]);
     draw();
+}
+
+function updateTextureControls() {
+    document.getElementById('scale-value').textContent = textureScale.toFixed(2) + '×';
+    document.getElementById('pivot-u').textContent = pivot.u.toFixed(3);
+    document.getElementById('pivot-v').textContent = pivot.v.toFixed(3);
+    draw();
+}
+
+function handlePivotKey(event) {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const next = MovePivot(pivot, event.key);
+    if (!next) return;
+    event.preventDefault();
+    pivot = next;
+    updateTextureControls();
+}
+
+function resetTexture() {
+    pivot = { ...INITIAL_PIVOT };
+    textureScale = 1;
+    document.getElementById('texture-scale').value = '1';
+    updateTextureControls();
 }
 
 function resizeCanvas() {
@@ -155,12 +186,19 @@ function init() {
         for (const id of ['u-segments', 'v-segments']) {
             document.getElementById(id).addEventListener('input', updateSurface);
         }
-        for (const id of ['show-surface', 'show-u', 'show-v', 'animate-light', 'map-diffuse', 'map-specular', 'map-normal']) {
+        for (const id of ['show-surface', 'show-u', 'show-v', 'animate-light', 'map-diffuse', 'map-specular', 'map-normal', 'show-pivot']) {
             document.getElementById(id).addEventListener('change', draw);
         }
         document.getElementById('reset-view').addEventListener('click', resetView);
+        document.getElementById('texture-scale').addEventListener('input', event => {
+            textureScale = Number(event.target.value);
+            updateTextureControls();
+        });
+        document.getElementById('reset-texture').addEventListener('click', resetTexture);
+        window.addEventListener('keydown', handlePivotKey);
         window.addEventListener('resize', resizeCanvas);
         updateSurface();
+        updateTextureControls();
         resizeCanvas();
         requestAnimationFrame(animate);
     } catch (error) {

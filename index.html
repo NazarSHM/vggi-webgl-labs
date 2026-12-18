@@ -3,24 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Control Task - Astroidal Torus</title>
+    <title>CGW - Astroidal Torus</title>
     <link rel="stylesheet" href="style.css">
     <script defer src="Utils/trackball-rotator.js"></script>
     <script defer src="Utils/m4.js"></script>
     <script defer src="shader.gpu"></script>
     <script defer src="model.js"></script>
     <script defer src="textures.js"></script>
+    <script defer src="texture-transform.js"></script>
     <script defer src="main.js"></script>
 </head>
 <body>
     <main class="page">
         <header>
-            <p class="course">VGGI · Control Task · Variant 21</p>
+            <p class="course">VGGI · Calculation and Graphics Work · Variant 21</p>
             <h1>Astroidal Torus</h1>
             <p class="student">Nazar Shmahailo · TR-62mp</p>
         </header>
         <section class="viewer" aria-label="Interactive model viewer">
             <canvas width="800" height="600" id="webglcanvas" aria-label="Textured astroidal torus with Phong shading"></canvas>
+            <div class="toolbar scale-controls">
+                <label for="texture-scale">UV scale <output id="scale-value" for="texture-scale">1.00×</output>
+                    <input type="range" id="texture-scale" min="0.25" max="4" step="0.05" value="1">
+                </label>
+                <button id="reset-texture" type="button">Reset texture</button>
+            </div>
+            <div class="toolbar pivot-controls">
+                <label class="pivot-label"><input id="show-pivot" type="checkbox" checked> Pivot</label>
+                <div class="pivot-values">U: <output id="pivot-u">0.625</output> &nbsp; V: <output id="pivot-v">0.750</output></div>
+                <div class="key-hint"><kbd>A</kbd>/<kbd>D</kbd> move U &nbsp; <kbd>W</kbd>/<kbd>S</kbd> move V</div>
+            </div>
             <div class="toolbar map-controls">
                 <div class="controls">
                     <label class="surface-label"><input id="map-diffuse" type="checkbox" checked> Diffuse map</label>
@@ -47,7 +59,7 @@
             </div>
         </section>
         <footer>
-            <span>Phong shading · Tangent priority</span>
+            <span>Texture scaling · Phong shading · Tangent priority</span>
             <span id="status" role="status">Initializing WebGL.</span>
         </footer>
     </main>

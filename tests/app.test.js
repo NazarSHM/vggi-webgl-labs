@@ -43,6 +43,8 @@ test('application uploads indexed geometry, moves light and responds to controls
         viewport: noop, clearColor: noop, clear: noop,
         uniformMatrix4fv: (name, transpose, value) => uniforms.push([name, Array.from(value)]),
         uniform3fv: (name, value) => uniforms.push([name, Array.from(value)]),
+        uniform2fv: (name, value) => uniforms.push([name, Array.from(value)]),
+        uniform1f: (name, value) => uniforms.push([name, [value]]),
         uniform4fv: noop, uniform1i: (name, value) => integers.push([name, value]), vertexAttribPointer: noop, enableVertexAttribArray: noop,
         drawElements: (mode, count, type, offset) => calls.push({ mode, count, type, offset })
     };
@@ -63,7 +65,11 @@ test('application uploads indexed geometry, moves light and responds to controls
         'map-diffuse': element('map-diffuse', { checked: true }),
         'map-specular': element('map-specular', { checked: true }),
         'map-normal': element('map-normal', { checked: true }),
-        'reset-view': element('reset-view')
+        'reset-view': element('reset-view'),
+        'show-pivot': element('show-pivot', { checked: true }),
+        'texture-scale': element('texture-scale', { value: '1' }),
+        'scale-value': {}, 'pivot-u': {}, 'pivot-v': {},
+        'reset-texture': element('reset-texture')
     };
     const context = vm.createContext({
         document: { getElementById: id => elements[id] },
@@ -99,6 +105,31 @@ test('application uploads indexed geometry, moves light and responds to controls
         assert.equal(uniformInt(name), 0);
     }
     assert.deepEqual(calls.at(-1), { mode: gl.TRIANGLES, count: 18432, type: gl.UNSIGNED_SHORT, offset: 0 });
+
+    const uniformValue = name => uniforms.filter(([key]) => key === name).at(-1)[1];
+    assert.deepEqual(uniformValue('texturePivot'), [0.75, 0.625]);
+    assert.deepEqual(uniformValue('textureScale'), [1]);
+    elements['texture-scale'].value = '2.5';
+    listeners.get('texture-scale:input')({ target: elements['texture-scale'] });
+    assert.deepEqual(uniformValue('textureScale'), [2.5]);
+    assert.equal(elements['scale-value'].textContent, '2.50×');
+
+    let prevented = false;
+    listeners.get('window:keydown')({ key: 'd', preventDefault: () => { prevented = true; } });
+    assert.ok(prevented);
+    assert.equal(elements['pivot-u'].textContent, '0.650');
+    assert.equal(elements['pivot-v'].textContent, '0.750');
+    listeners.get('window:keydown')({ key: 'w', preventDefault: noop });
+    assert.equal(elements['pivot-v'].textContent, '0.775');
+    assert.ok(Math.abs(uniformValue('texturePivot')[0] - 0.775) < 1e-10);
+    assert.ok(Math.abs(uniformValue('texturePivot')[1] - 0.65) < 1e-10);
+    elements['show-pivot'].checked = false;
+    listeners.get('show-pivot:change')();
+    assert.equal(uniformInt('showPivot'), 0);
+    listeners.get('reset-texture:click')();
+    assert.deepEqual(uniformValue('texturePivot'), [0.75, 0.625]);
+    assert.deepEqual(uniformValue('textureScale'), [1]);
+    assert.equal(uploads.length, 7, 'scaling and pivot do not rebuild geometry');
 
     frames.shift()(0);
     const light = () => uniforms.filter(([name]) => name === 'lightPosition').at(-1)[1];
