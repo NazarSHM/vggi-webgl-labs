@@ -119,7 +119,7 @@ test('application uploads indexed geometry, moves light and responds to controls
     assert.ok(prevented);
     assert.equal(elements['pivot-u'].textContent, '0.650');
     assert.equal(elements['pivot-v'].textContent, '0.750');
-    listeners.get('window:keydown')({ key: 'w', preventDefault: noop });
+    listeners.get('window:keydown')({ key: 'ц', code: 'KeyW', preventDefault: noop });
     assert.equal(elements['pivot-v'].textContent, '0.775');
     assert.ok(Math.abs(uniformValue('texturePivot')[0] - 0.775) < 1e-10);
     assert.ok(Math.abs(uniformValue('texturePivot')[1] - 0.65) < 1e-10);

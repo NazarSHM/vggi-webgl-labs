@@ -11,7 +11,8 @@ function WrapParameter(value) {
 // The original ControlTask UV array stores [s, t] = [v, u].
 function MovePivot(pivot, key) {
     const directions = { a: [-1, 0], d: [1, 0], w: [0, 1], s: [0, -1] };
-    const direction = directions[key.toLowerCase()];
+    const normalizedKey = key.toLowerCase();
+    const direction = Object.hasOwn(directions, normalizedKey) ? directions[normalizedKey] : null;
     if (!direction) return null;
     return {
         u: WrapParameter(pivot.u + direction[0] * PIVOT_STEP),
