@@ -22,3 +22,6 @@
 Перевірка: `node --test tests/*.test.js`.
 
 Матеріали: [завдання CGW](https://vggi-kpi.blogspot.com/2022/12/calculation-and-graphics-work.html), [ControlTask](https://github.com/NazarSHM/vggi-webgl-labs/tree/ControlTask).
+
+[Розрахунково-графічна робота (PDF)](CGW_Report_Shmahailo.pdf).
+
