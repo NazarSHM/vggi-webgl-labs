@@ -28,8 +28,7 @@ function dot(a, b) {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-// Facet Angle Weighted Average: each corner contributes its facet's
-// unit normal multiplied by the interior angle at that corner.
+// Facet Angle Weighted Average: unit face normal × corner angle.
 function CalculateVertexNormals(vertices, indices) {
     const sums = new Float64Array(vertices.length);
     const point = index => vertices.subarray(3 * index, 3 * index + 3);
@@ -82,8 +81,7 @@ function CreatePeriodicSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1,
             vertices.set(AstroidalTorusPoint(-Math.PI + i * TWO_PI / uSegments,
                 j * TWO_PI / vSegments, R, a, theta), 3 * k);
 
-            // Both parameters are periodic; wrap indices without duplicating
-            // seam vertices, so all adjacent facets contribute to the normals.
+            // Wrap periodic indices to share seam normals.
             const b = index(i, j + 1);
             const c = index(i + 1, j);
             const d = index(i + 1, j + 1);
@@ -110,8 +108,7 @@ function CreateSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1, theta =
     const vIndices = new Uint16Array(2 * uSegments * vSegments);
     const stride = vSegments + 1;
 
-    // UV seam vertices share PA2 positions and angle-weighted normals,
-    // but their texture coordinates are 0 and 1 instead of being wrapped.
+    // Duplicate UV seam vertices at 0 and 1; keep positions and normals.
     for (let i = 0; i <= uSegments; i++) {
         for (let j = 0; j <= vSegments; j++) {
             const k = i * stride + j;
@@ -119,7 +116,7 @@ function CreateSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1, theta =
             vertices.set(periodic.vertices.subarray(3 * source, 3 * source + 3), 3 * k);
             normals.set(periodic.normals.subarray(3 * source, 3 * source + 3), 3 * k);
             texCoords.set([j / vSegments, i / uSegments], 2 * k);
-            // s follows v around the axis: normalized derivative dP/dv.
+            // Tangent: normalized dP/dv.
             const v = (j % vSegments) * TWO_PI / vSegments;
             tangents.set([-Math.sin(v), Math.cos(v), 0], 3 * k);
 
@@ -134,7 +131,6 @@ function CreateSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1, theta =
     return { vertices, normals, tangents, texCoords, indices, uIndices, vIndices };
 }
 
-// Indexed VBOs and separate vertex attribute buffers.
 function Model(name, context) {
     this.name = name;
     const gl = context;

@@ -5,8 +5,7 @@ function smoothstep(a, b, x) {
     return t * t * (3 - 2 * t);
 }
 
-// Periodic, staggered glazed tiles. The three RGBA maps share a height field.
-// The first array row is at t=0, matching WebGL's typed-array texture upload.
+// Three periodic RGBA maps share one height field; first row: t = 0.
 function CreateTextureMaps(size = 512) {
     if (!Number.isInteger(size) || size < 64 || size > 1024 || (size & (size - 1))) {
         throw new RangeError('Use a power-of-two texture size from 64 to 1024.');
@@ -43,8 +42,7 @@ function CreateTextureMaps(size = 512) {
         }
     }
 
-    // Central differences with periodic wrapping, then encode tangent-space
-    // normal components from [-1, 1] to [0, 255].
+    // Periodic central differences; encode normals into [0, 255].
     const h = (x, y) => height[((y + size) % size) * size + (x + size) % size];
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {

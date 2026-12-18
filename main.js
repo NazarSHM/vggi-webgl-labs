@@ -119,7 +119,7 @@ function updateTextureControls() {
 
 function handlePivotKey(event) {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
-    // Use the physical Latin key position even with a Ukrainian layout.
+    // Physical WASD keys on any keyboard layout.
     const key = /^Key[A-Z]$/.test(event.code || '') ? event.code.slice(3) : event.key;
     const next = MovePivot(pivot, key);
     if (!next) return;
