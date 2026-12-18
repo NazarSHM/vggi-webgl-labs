@@ -2,7 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { AstroidalTorusPoint, CalculateVertexNormals, CreateSurfaceData } = require('../model.js');
+const { AstroidalTorusPoint, CalculateVertexNormals, CreatePeriodicSurfaceData: CreateSurfaceData,
+        CreateSurfaceData: CreateTexturedSurfaceData } = require('../model.js');
 
 function close(actual, expected, tolerance = 1e-5) {
     assert.ok(Math.abs(actual - expected) < tolerance, `${actual} != ${expected}`);
@@ -87,4 +88,54 @@ test('invalid sampling parameters and index overflow are rejected', () => {
     assert.throws(() => CreateSurfaceData(128, 513), RangeError);
     assert.throws(() => CreateSurfaceData(8.5, 8), RangeError);
     assert.throws(() => CreateSurfaceData(8, 8, 1, 1), RangeError);
+});
+
+test('textured mesh duplicates seams but keeps position, tangent and normal', () => {
+    const u = 48, v = 64, stride = v + 1;
+    const data = CreateTexturedSurfaceData(u, v);
+    const count = (u + 1) * (v + 1);
+    assert.equal(data.vertices.length, count * 3);
+    assert.equal(data.texCoords.length, count * 2);
+    assert.equal(data.tangents.length, count * 3);
+    assert.equal(data.indices.length, u * v * 6);
+    assert.ok(data.indices.every(i => i < count));
+
+    function equalSeam(a, b) {
+        for (const array of [data.vertices, data.normals, data.tangents]) {
+            assert.deepEqual(array.subarray(a * 3, a * 3 + 3), array.subarray(b * 3, b * 3 + 3));
+        }
+    }
+    for (let i = 0; i <= u; i++) {
+        equalSeam(i * stride, i * stride + v);
+        assert.equal(data.texCoords[2 * i * stride], 0);
+        assert.equal(data.texCoords[2 * (i * stride + v)], 1);
+    }
+    for (let j = 0; j <= v; j++) {
+        equalSeam(j, u * stride + j);
+        assert.equal(data.texCoords[2 * j + 1], 0);
+        assert.equal(data.texCoords[2 * (u * stride + j) + 1], 1);
+    }
+});
+
+test('each triangle has locally continuous UV coordinates and tangent follows s', () => {
+    const u = 12, v = 16;
+    const { indices, texCoords, tangents, normals } = CreateTexturedSurfaceData(u, v);
+    for (let k = 0; k < indices.length; k += 3) {
+        const [a, b, c] = Array.from(indices.subarray(k, k + 3), id => texCoords.subarray(id * 2, id * 2 + 2));
+        const determinant = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+        close(determinant, 1 / (u * v));
+    }
+    for (let k = 0; k < tangents.length / 3; k++) {
+        const t = tangents.subarray(3 * k, 3 * k + 3);
+        const vAngle = 2 * Math.PI * texCoords[2 * k];
+        close(t[0], -Math.sin(vAngle));
+        close(t[1], Math.cos(vAngle));
+        close(t[2], 0);
+        close(Math.hypot(...t), 1);
+        // Gram-Schmidt preserving T cannot become singular on this mesh.
+        const n = normals.subarray(3 * k, 3 * k + 3);
+        const d = t.reduce((sum, val, j) => sum + val * n[j], 0);
+        assert.ok(Math.abs(d) < 0.99);
+    }
+    assert.throws(() => CreateTexturedSurfaceData(255, 256), RangeError);
 });

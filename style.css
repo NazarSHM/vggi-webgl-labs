@@ -18,6 +18,7 @@ canvas:active { cursor: grabbing; }
 label { font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 label input { accent-color: currentColor; width: 16px; height: 16px; margin: 0; }
 .surface-label { color: #e2e8f0; }
+.map-controls { background: #17283b; }
 .granularity { justify-content: flex-start; gap: 20px; }
 .granularity label { color: #d8e6f4; flex: 1 1 240px; flex-wrap: wrap; }
 .granularity output { min-width: 2.5ch; color: #a4d7f0; font-variant-numeric: tabular-nums; }

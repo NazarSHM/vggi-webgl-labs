@@ -61,7 +61,7 @@ function CalculateVertexNormals(vertices, indices) {
     return normals;
 }
 
-function CreateSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1, theta = 0) {
+function CreatePeriodicSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1, theta = 0) {
     if (!Number.isInteger(uSegments) || !Number.isInteger(vSegments) ||
         uSegments < 8 || vSegments < 8 || uSegments * vSegments > 65536 ||
         !Number.isFinite(R) || !Number.isFinite(a) || !Number.isFinite(theta) ||
@@ -97,12 +97,51 @@ function CreateSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1, theta =
              uIndices, vIndices };
 }
 
-// The indexed VBO approach used in the teacher's PA2 example.
+function CreateSurfaceData(uSegments = 48, vSegments = 64, R = 2, a = 1, theta = 0) {
+    const count = (uSegments + 1) * (vSegments + 1);
+    if (count > 65536) throw new RangeError('Texture seam exceeds Uint16 index range.');
+    const periodic = CreatePeriodicSurfaceData(uSegments, vSegments, R, a, theta);
+    const vertices = new Float32Array(3 * count);
+    const normals = new Float32Array(3 * count);
+    const tangents = new Float32Array(3 * count);
+    const texCoords = new Float32Array(2 * count);
+    const indices = new Uint16Array(6 * uSegments * vSegments);
+    const uIndices = new Uint16Array(2 * uSegments * vSegments);
+    const vIndices = new Uint16Array(2 * uSegments * vSegments);
+    const stride = vSegments + 1;
+
+    // UV seam vertices share PA2 positions and angle-weighted normals,
+    // but their texture coordinates are 0 and 1 instead of being wrapped.
+    for (let i = 0; i <= uSegments; i++) {
+        for (let j = 0; j <= vSegments; j++) {
+            const k = i * stride + j;
+            const source = (i % uSegments) * vSegments + j % vSegments;
+            vertices.set(periodic.vertices.subarray(3 * source, 3 * source + 3), 3 * k);
+            normals.set(periodic.normals.subarray(3 * source, 3 * source + 3), 3 * k);
+            texCoords.set([j / vSegments, i / uSegments], 2 * k);
+            // s follows v around the axis: normalized derivative dP/dv.
+            const v = (j % vSegments) * TWO_PI / vSegments;
+            tangents.set([-Math.sin(v), Math.cos(v), 0], 3 * k);
+
+            if (i < uSegments && j < vSegments) {
+                const cell = i * vSegments + j;
+                indices.set([k, k + 1, k + stride + 1, k, k + stride + 1, k + stride], 6 * cell);
+                uIndices.set([k, k + stride], 2 * cell);
+                vIndices.set([k, k + 1], 2 * cell);
+            }
+        }
+    }
+    return { vertices, normals, tangents, texCoords, indices, uIndices, vIndices };
+}
+
+// Indexed VBOs and separate vertex attribute buffers.
 function Model(name, context) {
     this.name = name;
     const gl = context;
     this.vertexBuffer = gl.createBuffer();
     this.normalBuffer = gl.createBuffer();
+    this.tangentBuffer = gl.createBuffer();
+    this.texCoordBuffer = gl.createBuffer();
     this.indexBuffer = gl.createBuffer();
     this.uBuffer = gl.createBuffer();
     this.vBuffer = gl.createBuffer();
@@ -114,6 +153,8 @@ function Model(name, context) {
         }
         upload(gl.ARRAY_BUFFER, this.vertexBuffer, data.vertices);
         upload(gl.ARRAY_BUFFER, this.normalBuffer, data.normals);
+        upload(gl.ARRAY_BUFFER, this.tangentBuffer, data.tangents);
+        upload(gl.ARRAY_BUFFER, this.texCoordBuffer, data.texCoords);
         upload(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer, data.indices);
         upload(gl.ELEMENT_ARRAY_BUFFER, this.uBuffer, data.uIndices);
         upload(gl.ELEMENT_ARRAY_BUFFER, this.vBuffer, data.vIndices);
@@ -128,6 +169,12 @@ function Model(name, context) {
         gl.bindBuffer(gl.ARRAY_BUFFER, this.normalBuffer);
         gl.vertexAttribPointer(shader.iAttribNormal, 3, gl.FLOAT, false, 0, 0);
         gl.enableVertexAttribArray(shader.iAttribNormal);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.tangentBuffer);
+        gl.vertexAttribPointer(shader.iAttribTangent, 3, gl.FLOAT, false, 0, 0);
+        gl.enableVertexAttribArray(shader.iAttribTangent);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.texCoordBuffer);
+        gl.vertexAttribPointer(shader.iAttribTexCoord, 2, gl.FLOAT, false, 0, 0);
+        gl.enableVertexAttribArray(shader.iAttribTexCoord);
 
         if (showSurface) {
             gl.uniform1i(shader.iLighting, 1);
@@ -153,5 +200,5 @@ function Model(name, context) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { AstroidalTorusPoint, CalculateVertexNormals, CreateSurfaceData, Model };
+    module.exports = { AstroidalTorusPoint, CalculateVertexNormals, CreatePeriodicSurfaceData, CreateSurfaceData, Model };
 }

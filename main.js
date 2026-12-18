@@ -5,6 +5,7 @@ let surface;
 let shProgram;
 let spaceball;
 let canvas;
+let textureObjects;
 let lightAngle = 0;
 let previousTime;
 
@@ -18,12 +19,20 @@ function ShaderProgram(name, program) {
     this.prog = program;
     this.iAttribVertex = gl.getAttribLocation(program, 'vertex');
     this.iAttribNormal = gl.getAttribLocation(program, 'normal');
+    this.iAttribTangent = gl.getAttribLocation(program, 'tangent');
+    this.iAttribTexCoord = gl.getAttribLocation(program, 'tex');
     this.iColor = gl.getUniformLocation(program, 'color');
     this.iLighting = gl.getUniformLocation(program, 'lighting');
     this.iModelViewProjectionMatrix = gl.getUniformLocation(program, 'ModelViewProjectionMatrix');
     this.iModelViewMatrix = gl.getUniformLocation(program, 'ModelViewMatrix');
     this.iNormalMatrix = gl.getUniformLocation(program, 'NormalMatrix');
     this.iLightPosition = gl.getUniformLocation(program, 'lightPosition');
+    this.iDiffuseMap = gl.getUniformLocation(program, 'diffuseMap');
+    this.iSpecularMap = gl.getUniformLocation(program, 'specularMap');
+    this.iNormalMap = gl.getUniformLocation(program, 'normalMap');
+    this.iUseDiffuse = gl.getUniformLocation(program, 'useDiffuseMap');
+    this.iUseSpecular = gl.getUniformLocation(program, 'useSpecularMap');
+    this.iUseNormal = gl.getUniformLocation(program, 'useNormalMap');
     this.Use = function() { gl.useProgram(this.prog); };
 }
 
@@ -48,6 +57,17 @@ function draw() {
     // Circular point-light trajectory in object space; transform on the CPU.
     const light = [4.2 * Math.cos(lightAngle), 4.2 * Math.sin(lightAngle), 2.5];
     gl.uniform3fv(shProgram.iLightPosition, m4.transformPoint(modelView, light));
+
+    for (let unit = 0; unit < textureObjects.length; unit++) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, textureObjects[unit]);
+    }
+    gl.uniform1i(shProgram.iDiffuseMap, 0);
+    gl.uniform1i(shProgram.iSpecularMap, 1);
+    gl.uniform1i(shProgram.iNormalMap, 2);
+    gl.uniform1i(shProgram.iUseDiffuse, Number(document.getElementById('map-diffuse').checked));
+    gl.uniform1i(shProgram.iUseSpecular, Number(document.getElementById('map-specular').checked));
+    gl.uniform1i(shProgram.iUseNormal, Number(document.getElementById('map-normal').checked));
 
     surface.Draw(shProgram,
         document.getElementById('show-surface').checked,
@@ -124,6 +144,9 @@ function init() {
         gl = canvas.getContext('webgl', { antialias: true });
         if (!gl) throw new Error('Your browser does not support WebGL.');
         shProgram = new ShaderProgram('Phong', createProgram(vertexShaderSource, fragmentShaderSource));
+        const maps = CreateTextureMaps();
+        textureObjects = [maps.diffuse, maps.specular, maps.normal]
+            .map((pixels, unit) => UploadTexture(gl, maps.size, pixels, unit));
         surface = new Model('Astroidal Torus', gl);
         gl.enable(gl.DEPTH_TEST);
         gl.depthFunc(gl.LEQUAL);
@@ -132,7 +155,7 @@ function init() {
         for (const id of ['u-segments', 'v-segments']) {
             document.getElementById(id).addEventListener('input', updateSurface);
         }
-        for (const id of ['show-surface', 'show-u', 'show-v', 'animate-light']) {
+        for (const id of ['show-surface', 'show-u', 'show-v', 'animate-light', 'map-diffuse', 'map-specular', 'map-normal']) {
             document.getElementById(id).addEventListener('change', draw);
         }
         document.getElementById('reset-view').addEventListener('click', resetView);
